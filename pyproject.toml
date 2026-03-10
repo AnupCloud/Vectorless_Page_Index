@@ -1,0 +1,16 @@
+[project]
+name = "pagevector-app"
+version = "0.1.0"
+description = "A Production-grade Streamlit and FastAPI application for searching documents using PageIndex and Gemini."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pageindex",
+    "google-genai",
+    "requests",
+    "python-dotenv",
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "streamlit"
+]
