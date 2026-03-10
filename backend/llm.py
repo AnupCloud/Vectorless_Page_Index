@@ -2,13 +2,18 @@ import asyncio
 import json
 import os
 import re
+import structlog
 from dotenv import load_dotenv
 
 from google import genai
 from pageindex import PageIndexClient
 import pageindex.utils as utils
+from backend.exceptions import LLMQueryError
 
 load_dotenv()
+
+# Logger will use the configuration set in main.py
+logger = structlog.get_logger(__name__)
 
 pi_client = PageIndexClient(api_key=os.getenv("PAGEINDEX_API_KEY", ""))
 genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY", ""))
@@ -62,9 +67,9 @@ Directly return the final JSON structure. Do not output anything else.
         
     try:
         tree_search_result = json.loads(cleaned_json_text)
-    except json.JSONDecodeError:
-        print(f"Failed to parse LLM response for {doc_id}. Raw text was:\n{tree_search_result_text}")
-        return []
+    except json.JSONDecodeError as e:
+        logger.error("Failed to parse LLM response", doc_id=doc_id, raw_text=tree_search_result_text, exc_info=e)
+        raise LLMQueryError(f"Failed to parse search results for document {doc_id}")
 
     retrieved_node_ids = tree_search_result.get("node_list", [])
     retrieved_texts: list[str] = []
@@ -104,6 +109,10 @@ Provide a concise, grounded answer and include references to the document IDs an
 
     final_answer = await call_llm(answer_prompt)
     
+    if not final_answer:
+        logger.warning("LLM returned an empty answer")
+        raise LLMQueryError("The AI was unable to generate an answer based on the provided context.")
+
     return {
         "answer": final_answer,
         "context_snippets": all_retrieved_texts
